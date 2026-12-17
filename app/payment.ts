@@ -24,8 +24,9 @@ export async function startPayment(
   id: string,
   pickup: string,
   items: Pending["items"],
+  locale: "es" | "en",
 ) {
-  const order = { id, pickup, items };
+  const order = { id, pickup, items, locale };
   const response = await request(order);
   if (
     new URL(response.url).origin !== "https://checkout.stripe.com" ||

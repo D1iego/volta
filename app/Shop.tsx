@@ -1,4 +1,6 @@
 "use client";
+import { useLanguage, translate } from "./language";
+import { Preferences } from "./Preferences";
 import { useEffect, useState, useRef } from "react";
 import {
   Heart,
@@ -27,6 +29,9 @@ import { cloud, useAccount, useHistory, saveOrder } from "./cloud";
 import { UserRound, Package, Store } from "lucide-react";
 import { products, money, type Product } from "./catalog";
 import { useShop } from "./store";
+function normalize(text: string) {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
 const banners = [products[4], products[0], products[3]];
 const groups = [
   ["Todos", LayoutGrid],
@@ -46,11 +51,12 @@ type Panel =
   | "Compra cancelada"
   | "Pedido simulado";
 function Photo({ p }: { p: Product }) {
+  const { t } = useLanguage();
   return (
     <img
       className={p.id}
       src={"/" + p.id + ".png"}
-      alt={p.name + " · " + p.detail}
+      alt={p.name + " · " + t(p.detail)}
     />
   );
 }
@@ -61,6 +67,7 @@ export default function Shop({
   product?: Product;
   offline?: boolean;
 }) {
+  const { t, lang } = useLanguage();
   const {
     cart,
     likes,
@@ -77,6 +84,11 @@ export default function Shop({
     [panel, open] = useState<Panel | null>(null),
     [quantity, setQuantity] = useState(1);
   const user = useAccount();
+  useEffect(() => {
+    document.title = product
+      ? product.name + " · " + t(product.detail) + " | Volta"
+      : "Volta | " + t("Tecnología en Perú");
+  }, [lang, product]);
   const { result, reload } = useHistory(user?.id, panel === "Mis pedidos");
   const orders = user ? (result?.list ?? []) : guestOrders;
   const [saving, wait] = useState(false);
@@ -129,14 +141,20 @@ export default function Shop({
       return;
     }
     const items = Object.fromEntries(bag.map((p) => [p.slug, cart[p.id]]));
-    const content = JSON.stringify([user?.id, pickup, items, viaStripe]);
+    const content = JSON.stringify([user?.id, pickup, items, viaStripe, lang]);
     wait(true);
     report("");
     try {
       if (attempt.current.content !== content)
         attempt.current = { content, id: crypto.randomUUID() };
       if (viaStripe) {
-        await startPayment(user?.id ?? "", attempt.current.id, pickup, items);
+        await startPayment(
+          user?.id ?? "",
+          attempt.current.id,
+          pickup,
+          items,
+          lang,
+        );
         return;
       }
       if (!user) return;
@@ -163,10 +181,18 @@ export default function Shop({
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     useShop.persist.rehydrate();
-    if (location.hash === "#ofertas") offer(true);
+    function syncSection() {
+      navigate(location.hash === "#ofertas");
+      setCatalog(location.hash === "#catalogo");
+    }
+    syncSection();
+    window.addEventListener("hashchange", syncSection);
     const sync = () => useShop.persist.rehydrate();
     window.addEventListener("pageshow", sync);
-    return () => window.removeEventListener("pageshow", sync);
+    return () => {
+      window.removeEventListener("pageshow", sync);
+      window.removeEventListener("hashchange", syncSection);
+    };
   }, []);
   useEffect(() => {
     if (panel) {
@@ -178,16 +204,28 @@ export default function Shop({
   const bag = products.filter((p) => cart[p.id]),
     count = bag.reduce((s, p) => s + cart[p.id], 0),
     total = bag.reduce((s, p) => s + cart[p.id] * p.price, 0);
+  const [catalog, setCatalog] = useState(false);
+  const section = deals
+    ? "deals"
+    : query || product || group !== "Todos" || catalog
+      ? "catalog"
+      : "home";
+  const words = normalize(query.trim()).split(/\s+/);
   const saved = products.filter((p) => likes.includes(p.id));
-  const visible = products.filter(
-    (p) =>
-      (!deals || p.before) &&
-      (group === "Todos" || p.category === group) &&
-      [p.category, p.name, p.detail]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-  );
+  const visible = products.filter((p) => {
+    if ((deals && !p.before) || (group !== "Todos" && p.category !== group))
+      return false;
+    const text = normalize(
+      [
+        p.category,
+        translate(p.category),
+        p.name,
+        p.detail,
+        translate(p.detail),
+      ].join(" "),
+    );
+    return words.every((word) => text.includes(word));
+  });
   if (sort !== "Destacados")
     visible.sort((a, b) =>
       sort === "Menor precio" ? a.price - b.price : b.price - a.price,
@@ -206,7 +244,7 @@ export default function Shop({
     return (
       <button
         className="like"
-        aria-label={"Favorito " + p.name}
+        aria-label={t("Favorito") + " " + p.name}
         aria-pressed={likes.includes(p.id)}
         onClick={() => toggle(p.id)}
       >
@@ -216,6 +254,22 @@ export default function Shop({
   }
   return (
     <>
+      {/* The watch photo includes a white matte. Fade only near-white pixels. */}
+      <svg
+        width="0"
+        height="0"
+        aria-hidden="true"
+        style={{ position: "absolute" }}
+      >
+        <defs>
+          <filter id="watch-matte" colorInterpolationFilters="sRGB">
+            <feColorMatrix
+              type="matrix"
+              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -18 -18 -18 54 0"
+            />
+          </filter>
+        </defs>
+      </svg>
       <header>
         <div className="wrap bar">
           <a href={home} className="brand" onClick={() => navigate()}>
@@ -225,28 +279,34 @@ export default function Shop({
             Volta
           </a>
           <nav>
-            <a href={home} onClick={() => navigate()}>
-              Inicio
+            <a
+              aria-current={section === "home" ? "page" : undefined}
+              href={home}
+              onClick={() => navigate()}
+            >
+              {t("Inicio")}
             </a>
             <a
+              aria-current={section === "catalog" ? "page" : undefined}
               href={product ? home + "#catalogo" : "#catalogo"}
               onClick={() => navigate()}
             >
-              Catálogo
+              {t("Catálogo")}
             </a>
             <a
+              aria-current={section === "deals" ? "page" : undefined}
               href={product ? home + "#ofertas" : "#ofertas"}
               onClick={() => navigate(true)}
             >
-              Ofertas
+              {t("Ofertas")}
             </a>
           </nav>
           <label className="search">
             <Search size={19} />
             <input
               type="search"
-              aria-label="Buscar productos"
-              placeholder="Buscar productos..."
+              aria-label={t("Buscar productos")}
+              placeholder={t("Buscar productos...")}
               value={query}
               onChange={(e) => {
                 navigate();
@@ -254,11 +314,12 @@ export default function Shop({
               }}
             />
           </label>
+          <Preferences />
           {cloud && (
             <button
               className="action account"
-              title="Mi cuenta"
-              aria-label="Mi cuenta"
+              title={t("Mi cuenta")}
+              aria-label={t("Mi cuenta")}
               disabled={user === undefined}
               onClick={() => open("Mi cuenta")}
             >
@@ -268,15 +329,15 @@ export default function Shop({
           )}
           <button
             className="action"
-            title="Mis pedidos"
-            aria-label="Mis pedidos"
+            title={t("Mis pedidos")}
+            aria-label={t("Mis pedidos")}
             onClick={() => open("Mis pedidos")}
           >
             <Package />
           </button>
           <button
             className="action"
-            aria-label="Favoritos"
+            aria-label={t("Favoritos")}
             onClick={() => open("Favoritos")}
           >
             <Heart />
@@ -284,7 +345,7 @@ export default function Shop({
           </button>
           <button
             className="action"
-            aria-label="Carrito"
+            aria-label={t("Carrito")}
             onClick={() => open("Carrito")}
           >
             <ShoppingBag />
@@ -296,7 +357,7 @@ export default function Shop({
         {!selected && !query && !deals && (
           <section
             className={"hero slide" + slide}
-            aria-label="Selección destacada"
+            aria-label={t("Selección destacada")}
           >
             <svg
               className="waves"
@@ -313,20 +374,20 @@ export default function Shop({
             </svg>
             <div className="copy" aria-live="polite">
               <small>
-                <i /> PRODUCTO DESTACADO
+                <i /> {t("PRODUCTO DESTACADO")}
               </small>
               <h1>{banner.name}</h1>
               <p>
                 {
                   [
-                    "Sonido envolvente. Silencio absoluto.",
-                    "Más color en cada captura.",
-                    "Toda la potencia, menos peso.",
+                    t("Sonido envolvente. Silencio absoluto."),
+                    t("Más color en cada captura."),
+                    t("Toda la potencia, menos peso."),
                   ][slide]
                 }
               </p>
               <a className="primary" href={url(banner)}>
-                Ver producto <ArrowRight size={18} />
+                {t("Ver producto")} <ArrowRight size={18} />
               </a>
             </div>
             <div className="art" key={slide}>
@@ -336,7 +397,7 @@ export default function Shop({
               {banners.map((p, i) => (
                 <button
                   key={p.id}
-                  aria-label={"Mostrar " + p.name}
+                  aria-label={t("Mostrar") + " " + p.name}
                   aria-pressed={slide === i}
                   onClick={() => show(i)}
                 />
@@ -344,13 +405,13 @@ export default function Shop({
             </div>
             <div className="arrows">
               <button
-                aria-label="Anterior"
+                aria-label={t("Anterior")}
                 onClick={() => show((slide + 2) % 3)}
               >
                 <ChevronLeft />
               </button>
               <button
-                aria-label="Siguiente"
+                aria-label={t("Siguiente")}
                 onClick={() => show((slide + 1) % 3)}
               >
                 <ChevronRight />
@@ -361,9 +422,9 @@ export default function Shop({
         {selected && (
           <>
             <div className="crumb">
-              <a href={home + "#catalogo"}>Catálogo</a>
+              <a href={home + "#catalogo"}>{t("Catálogo")}</a>
               <ChevronRight size={14} />
-              {selected.category}
+              {t(selected.category)}
               <ChevronRight size={14} />
               {selected.name}
             </div>
@@ -373,19 +434,21 @@ export default function Shop({
                 {like(selected)}
               </div>
               <div className="summary">
-                <small>APPLE · {selected.category.toUpperCase()}</small>
+                <small>APPLE · {t(selected.category).toUpperCase()}</small>
                 <h1>{selected.name}</h1>
-                <p>{selected.detail}</p>
+                <p>{t(selected.detail)}</p>
                 <div className="price">
                   <strong>{money(selected.price)}</strong>
                   {selected.before > 0 && (
                     <>
                       <del>{money(selected.before)}</del>
-                      <b>Ahorras {money(selected.before - selected.price)}</b>
+                      <b>
+                        {t("Ahorras")} {money(selected.before - selected.price)}
+                      </b>
                     </>
                   )}
                 </div>
-                <p>{selected.desc}</p>
+                <p>{t(selected.desc)}</p>
                 {products.some(
                   (p) => p.name === selected.name && p.id !== selected.id,
                 ) && (
@@ -400,7 +463,7 @@ export default function Shop({
                             p.id === selected.id ? "page" : undefined
                           }
                         >
-                          {p.detail}
+                          {t(p.detail)}
                         </a>
                       ))}
                   </div>
@@ -409,7 +472,7 @@ export default function Shop({
                   {remaining > 0 && (
                     <div className="qty">
                       <button
-                        aria-label="Reducir cantidad"
+                        aria-label={t("Reducir cantidad")}
                         disabled={units <= 1}
                         onClick={() => setQuantity(units - 1)}
                       >
@@ -417,7 +480,7 @@ export default function Shop({
                       </button>
                       {units}
                       <button
-                        aria-label="Aumentar cantidad"
+                        aria-label={t("Aumentar cantidad")}
                         disabled={units >= remaining}
                         onClick={() => setQuantity(units + 1)}
                       >
@@ -435,13 +498,13 @@ export default function Shop({
                   >
                     <ShoppingBag size={18} />
                     {remaining
-                      ? "Agregar al carrito"
-                      : "Ver carrito (máximo 10)"}
+                      ? t("Agregar al carrito")
+                      : t("Ver carrito (máximo 10)")}
                   </button>
                 </div>
                 <div className="pickup">
                   <Store size={19} />
-                  Recojo en Miraflores o San Isidro
+                  {t("Recojo en Miraflores o San Isidro")}
                 </div>
               </div>
             </section>
@@ -451,25 +514,27 @@ export default function Shop({
           <div className="row">
             <h2>
               {selected
-                ? "También te puede interesar"
+                ? t("También te puede interesar")
                 : query
-                  ? "Resultados"
+                  ? t("Resultados")
                   : deals
-                    ? "Ofertas"
-                    : "Explora el catálogo"}
+                    ? t("Ofertas")
+                    : t("Explora el catálogo")}
             </h2>
             {!selected && (
               <label className="sort">
                 <SlidersHorizontal size={17} />
-                {sort}
+                {t(sort)}
                 <ChevronDown size={16} />
                 <select
-                  aria-label="Ordenar productos"
-                  value={sort}
+                  aria-label={t("Ordenar productos")}
+                  value={t(sort)}
                   onChange={(e) => order(e.target.value)}
                 >
                   {["Destacados", "Menor precio", "Mayor precio"].map((x) => (
-                    <option key={x}>{x}</option>
+                    <option key={x} value={x}>
+                      {t(x)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -484,12 +549,12 @@ export default function Shop({
                   onClick={() => filter(g)}
                 >
                   <Icon size={17} />
-                  {g}
+                  {t(g)}
                 </button>
               ))}
               {deals && (
                 <button onClick={() => navigate()}>
-                  Quitar ofertas <X size={15} />
+                  {t("Quitar ofertas")} <X size={15} />
                 </button>
               )}
             </div>
@@ -520,12 +585,12 @@ export default function Shop({
                 </div>
                 <div className="info">
                   <a href={url(p)}>{p.name}</a>
-                  <p>{p.detail}</p>
+                  <p>{t(p.detail)}</p>
                   <strong>{money(p.price)}</strong>{" "}
                   {p.before > 0 && <del>{money(p.before)}</del>}
                   <button
                     className="add"
-                    aria-label={"Agregar " + p.name}
+                    aria-label={t("Agregar") + " " + p.name}
                     onClick={() => add(p)}
                   >
                     <Plus />
@@ -536,20 +601,21 @@ export default function Shop({
           </div>
           {!visible.length && (
             <div className="empty">
-              No encontramos productos.
+              {t("No encontramos productos.")}
               <button className="primary" onClick={() => navigate()}>
-                Ver todo el catálogo
+                {t("Ver todo el catálogo")}
               </button>
             </div>
           )}
         </section>
         <footer>
-          Volta · Tienda de demostración <a href="#">Volver arriba ↑</a>
+          {t("Volta · Tienda de demostración")}{" "}
+          <a href="#">{t("Volver arriba ↑")}</a>
         </footer>
       </main>
       <dialog
         ref={dialog}
-        aria-label={panel || undefined}
+        aria-label={panel ? t(panel) : undefined}
         onCancel={(e) => (saving ? e.preventDefault() : open(null))}
         onClick={(e) => {
           if (!saving && e.target === dialog.current) open(null);
@@ -557,10 +623,10 @@ export default function Shop({
       >
         <div className="inside">
           <div className="row">
-            <h2>{panel}</h2>
+            <h2>{panel && t(panel)}</h2>
             <button
               disabled={saving}
-              aria-label="Cerrar"
+              aria-label={t("Cerrar")}
               onClick={() => open(null)}
             >
               <X />
@@ -582,13 +648,13 @@ export default function Shop({
                   <Photo p={p} />
                   <div>
                     <b>{p.name}</b>
-                    <p>{p.detail}</p>
+                    <p>{t(p.detail)}</p>
                     {money(p.price)}
                     {panel === "Confirmar pedido" && " × " + cart[p.id]}
                     {panel === "Carrito" && (
                       <div className="qty">
                         <button
-                          aria-label="Restar"
+                          aria-label={t("Restar")}
                           onClick={() => change(p.id, -1)}
                         >
                           <Minus />
@@ -596,7 +662,7 @@ export default function Shop({
                         {cart[p.id]}
                         <button
                           disabled={cart[p.id] >= 10}
-                          aria-label="Sumar"
+                          aria-label={t("Sumar")}
                           onClick={() => change(p.id, 1)}
                         >
                           <Plus />
@@ -607,14 +673,14 @@ export default function Shop({
                   {panel === "Favoritos" ? (
                     <>
                       {like(p)}
-                      <button aria-label="Agregar" onClick={() => add(p)}>
+                      <button aria-label={t("Agregar")} onClick={() => add(p)}>
                         <ShoppingBag />
                       </button>
                     </>
                   ) : (
                     panel === "Carrito" && (
                       <button
-                        aria-label="Eliminar"
+                        aria-label={t("Eliminar")}
                         onClick={() => change(p.id, -10)}
                       >
                         <Trash2 size={18} />
@@ -626,10 +692,10 @@ export default function Shop({
               {!(panel === "Favoritos" ? saved : bag).length ? (
                 <div className="empty">
                   {panel === "Favoritos"
-                    ? "Guarda tus favoritos con el corazón."
-                    : "Tu carrito está vacío."}
+                    ? t("Guarda tus favoritos con el corazón.")
+                    : t("Tu carrito está vacío.")}
                   <button className="primary" onClick={() => open(null)}>
-                    Seguir explorando
+                    {t("Seguir explorando")}
                   </button>
                 </div>
               ) : (
@@ -644,7 +710,7 @@ export default function Shop({
                         className="primary"
                         onClick={() => open("Confirmar pedido")}
                       >
-                        Continuar compra <ArrowRight />
+                        {t("Continuar compra")} <ArrowRight />
                       </button>
                     ) : (
                       <form
@@ -661,17 +727,19 @@ export default function Shop({
                         <div className="test-note">
                           <ShieldCheck size={22} />
                           <div>
-                            <b>Compra de prueba · Sin cargos</b>
+                            <b>{t("Compra de prueba · Sin cargos")}</b>
                             <p>
                               {user
-                                ? "El pedido se guardará en tu cuenta."
-                                : "El pedido se guardará en este navegador."}{" "}
-                              El nombre se descarta.
+                                ? t("El pedido se guardará en tu cuenta.")
+                                : t(
+                                    "El pedido se guardará en este navegador.",
+                                  )}{" "}
+                              {t("El nombre se descarta.")}
                             </p>
                           </div>
                         </div>
                         <label>
-                          Nombre para el recojo
+                          {t("Nombre para el recojo")}
                           <input
                             required
                             pattern=".*\S.*"
@@ -682,11 +750,11 @@ export default function Shop({
                                 ? user.user_metadata.display_name
                                 : ""
                             }
-                            placeholder="Ej. Alex"
+                            placeholder={t("Ej. Alex")}
                           />
                         </label>
                         <label>
-                          Punto de recojo
+                          {t("Punto de recojo")}
                           <select name="pickup">
                             <option>Miraflores</option>
                             <option>San Isidro</option>
@@ -696,13 +764,13 @@ export default function Shop({
                           <div className="stripe-info">
                             <b>Stripe Checkout</b>
                             <p>
-                              Usa la tarjeta de prueba 4242 4242 4242 4242, una
-                              fecha futura y cualquier CVC de tres cifras. Evita
-                              usar datos reales.
+                              {t(
+                                "Usa la tarjeta de prueba 4242 4242 4242 4242, una fecha futura y cualquier CVC de tres cifras. Evita usar datos reales.",
+                              )}
                             </p>
                           </div>
                         )}
-                        {problem && <p role="alert">{problem}</p>}
+                        {problem && <p role="alert">{t(problem)}</p>}
                         {stripe && (
                           <button
                             type="submit"
@@ -711,21 +779,25 @@ export default function Shop({
                             className="primary stripe"
                           >
                             <CreditCard size={19} />
-                            {saving ? "Procesando…" : "Probar pago con Stripe"}
+                            {saving
+                              ? t("Procesando…")
+                              : t("Probar pago con Stripe")}
                           </button>
                         )}
                         <button
                           disabled={saving || user === undefined}
                           className={stripe ? "secondary" : "primary"}
                         >
-                          {saving && !stripe ? "Guardando…" : "Simular compra"}
+                          {saving && !stripe
+                            ? t("Guardando…")
+                            : t("Simular compra")}
                         </button>
                         <button
                           disabled={saving}
                           type="button"
                           onClick={() => open("Carrito")}
                         >
-                          Volver al carrito
+                          {t("Volver al carrito")}
                         </button>
                       </form>
                     )}
@@ -737,27 +809,30 @@ export default function Shop({
           {panel === "Mis pedidos" && (
             <>
               {user === undefined || (user && !result) ? (
-                <p>Cargando pedidos…</p>
+                <p>{t("Cargando pedidos…")}</p>
               ) : result?.error ? (
                 <>
-                  <p>No se pudieron cargar los pedidos.</p>
-                  <button onClick={reload}>Reintentar</button>
+                  <p>{t("No se pudieron cargar los pedidos.")}</p>
+                  <button onClick={reload}>{t("Reintentar")}</button>
                 </>
               ) : orders.length === 0 ? (
                 <p>
-                  Aún no tienes pedidos de prueba{" "}
-                  {user ? "en tu cuenta" : "en este navegador"}.
+                  {t("Aún no tienes pedidos de prueba")}{" "}
+                  {user ? t("en tu cuenta") : t("en este navegador")}.
                 </p>
               ) : (
                 <>
                   <p>
-                    Últimas compras simuladas{" "}
-                    {user ? "en tu cuenta" : "en este navegador"}.
+                    {t("Últimas compras simuladas")}{" "}
+                    {user ? t("en tu cuenta") : t("en este navegador")}.
                   </p>
                   {orders.map((o) => (
                     <section className="order" key={o.date}>
                       <b>
-                        {new Date(o.date).toLocaleString("es-PE")} · {o.pickup}
+                        {new Date(o.date).toLocaleString(
+                          lang === "en" ? "en-US" : "es-PE",
+                        )}{" "}
+                        · {o.pickup}
                       </b>
                       {o.items.map((i) => (
                         <div className="row" key={i.slug}>
@@ -768,7 +843,7 @@ export default function Shop({
                                 : "/producto/" + i.slug
                             }
                           >
-                            {i.qty} × {i.name} · {i.detail}
+                            {i.qty} × {i.name} · {t(i.detail)}
                           </a>
                           <span>{money(i.price * i.qty)}</span>
                         </div>
@@ -787,12 +862,12 @@ export default function Shop({
           {panel === "Stripe Checkout" && (
             <>
               {saving ? (
-                <p role="status">Verificando el pago con Stripe…</p>
+                <p role="status">{t("Verificando el pago con Stripe…")}</p>
               ) : (
                 <>
-                  <p role="alert">{problem}</p>
+                  <p role="alert">{t(problem)}</p>
                   <button className="primary" onClick={() => location.reload()}>
-                    Reintentar verificación
+                    {t("Reintentar verificación")}
                   </button>
                 </>
               )}
@@ -801,31 +876,33 @@ export default function Shop({
           {panel === "Compra cancelada" && (
             <>
               <p>
-                Saliste de Stripe sin completar la compra. Conservamos tu
-                carrito.
+                {t(
+                  "Saliste de Stripe sin completar la compra. Conservamos tu carrito.",
+                )}
               </p>
               <button className="primary" onClick={() => open("Carrito")}>
-                Volver al carrito
+                {t("Volver al carrito")}
               </button>
             </>
           )}
           {panel === "Pago de prueba confirmado" && (
             <>
               <p>
-                Stripe confirmó el pago de prueba. No se realizó ningún cargo
-                real.
+                {t(
+                  "Stripe confirmó el pago de prueba. No se realizó ningún cargo real.",
+                )}
               </p>
               <button className="primary" onClick={() => open("Mis pedidos")}>
-                Ver mis pedidos
+                {t("Ver mis pedidos")}
               </button>
             </>
           )}
           {panel === "Pedido simulado" && (
             <div className="empty">
               <Check />
-              ¡Listo! Completaste la compra de prueba sin cargos.
+              {t("¡Listo! Completaste la compra de prueba sin cargos.")}
               <button className="primary" onClick={() => open(null)}>
-                Volver a la tienda
+                {t("Volver a la tienda")}
               </button>
             </div>
           )}

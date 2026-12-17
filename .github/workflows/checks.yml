@@ -34,3 +34,4 @@ jobs:
           npm test
           python tests/account.py
           python tests/payment.py
+          python tests/preferences.py
