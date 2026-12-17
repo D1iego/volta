@@ -141,7 +141,7 @@ export default function Shop({
       return;
     }
     const items = Object.fromEntries(bag.map((p) => [p.slug, cart[p.id]]));
-    const content = JSON.stringify([user?.id, pickup, items, viaStripe]);
+    const content = JSON.stringify([user?.id, pickup, items, viaStripe, lang]);
     wait(true);
     report("");
     try {
@@ -181,10 +181,18 @@ export default function Shop({
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     useShop.persist.rehydrate();
-    if (location.hash === "#ofertas") offer(true);
+    function syncSection() {
+      navigate(location.hash === "#ofertas");
+      setCatalog(location.hash === "#catalogo");
+    }
+    syncSection();
+    window.addEventListener("hashchange", syncSection);
     const sync = () => useShop.persist.rehydrate();
     window.addEventListener("pageshow", sync);
-    return () => window.removeEventListener("pageshow", sync);
+    return () => {
+      window.removeEventListener("pageshow", sync);
+      window.removeEventListener("hashchange", syncSection);
+    };
   }, []);
   useEffect(() => {
     if (panel) {
@@ -196,19 +204,28 @@ export default function Shop({
   const bag = products.filter((p) => cart[p.id]),
     count = bag.reduce((s, p) => s + cart[p.id], 0),
     total = bag.reduce((s, p) => s + cart[p.id] * p.price, 0);
+  const [catalog, setCatalog] = useState(false);
+  const section = deals
+    ? "deals"
+    : query || product || group !== "Todos" || catalog
+      ? "catalog"
+      : "home";
+  const words = normalize(query.trim()).split(/\s+/);
   const saved = products.filter((p) => likes.includes(p.id));
-  const visible = products.filter(
-    (p) =>
-      (!deals || p.before) &&
-      (group === "Todos" || p.category === group) &&
+  const visible = products.filter((p) => {
+    if ((deals && !p.before) || (group !== "Todos" && p.category !== group))
+      return false;
+    const text = normalize(
       [
         p.category,
         translate(p.category),
         p.name,
         p.detail,
         translate(p.detail),
-      ].some((value) => normalize(value).includes(normalize(query.trim()))),
-  );
+      ].join(" "),
+    );
+    return words.every((word) => text.includes(word));
+  });
   if (sort !== "Destacados")
     visible.sort((a, b) =>
       sort === "Menor precio" ? a.price - b.price : b.price - a.price,
@@ -237,6 +254,22 @@ export default function Shop({
   }
   return (
     <>
+      {/* The watch photo includes a white matte. Fade only near-white pixels. */}
+      <svg
+        width="0"
+        height="0"
+        aria-hidden="true"
+        style={{ position: "absolute" }}
+      >
+        <defs>
+          <filter id="watch-matte" colorInterpolationFilters="sRGB">
+            <feColorMatrix
+              type="matrix"
+              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -18 -18 -18 54 0"
+            />
+          </filter>
+        </defs>
+      </svg>
       <header>
         <div className="wrap bar">
           <a href={home} className="brand" onClick={() => navigate()}>
@@ -246,16 +279,22 @@ export default function Shop({
             Volta
           </a>
           <nav>
-            <a href={home} onClick={() => navigate()}>
+            <a
+              aria-current={section === "home" ? "page" : undefined}
+              href={home}
+              onClick={() => navigate()}
+            >
               {t("Inicio")}
             </a>
             <a
+              aria-current={section === "catalog" ? "page" : undefined}
               href={product ? home + "#catalogo" : "#catalogo"}
               onClick={() => navigate()}
             >
               {t("Catálogo")}
             </a>
             <a
+              aria-current={section === "deals" ? "page" : undefined}
               href={product ? home + "#ofertas" : "#ofertas"}
               onClick={() => navigate(true)}
             >

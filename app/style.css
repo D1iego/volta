@@ -92,7 +92,7 @@ nav {
   margin-left: 4%;
   font-size: 14px;
 }
-nav a:first-child {
+nav a[aria-current] {
   color: var(--blue);
 }
 .search {
@@ -1086,10 +1086,9 @@ html[data-theme="dark"] {
   }
   .photo .watch,
   .item .watch {
-    border-radius: 28%;
+    filter: url(#watch-matte);
   }
-  .like:hover,
-  .add:hover {
+  .like:hover {
     color: var(--blue);
   }
   .discount,
@@ -1136,7 +1135,4 @@ html[data-theme="dark"] {
 }
 .languages button[aria-pressed="false"]:hover {
   background: #859af230;
-}
-html[data-theme="dark"] .add:hover {
-  color: #11213f;
 }
