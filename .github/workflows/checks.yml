@@ -1,0 +1,36 @@
+name: Volta
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      NEXT_PUBLIC_SUPABASE_URL: https://volta-mock.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_mock
+      SHOP_URL: http://localhost:3100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run test:stripe
+      - run: npm run build
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Test shopping, accounts and simulated payments
+        run: |
+          npm start -- -p 3100 &
+          curl --retry 12 --retry-connrefused --retry-delay 2 -fsS "$SHOP_URL" -o /dev/null
+          npm test
+          python tests/account.py
+          python tests/payment.py
