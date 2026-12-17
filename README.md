@@ -1,5 +1,7 @@
 # Volta
 
+[Abrir la tienda](https://volta-two-gamma.vercel.app/) · [Pruebas automáticas](https://github.com/D1iego/volta/actions/workflows/checks.yml)
+
 Tienda de demostración para Perú desarrollada con Next.js App Router, TypeScript, React y Zustand.
 
 ![Catálogo de Volta en escritorio](docs/volta.jpg)
