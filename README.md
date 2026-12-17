@@ -14,6 +14,12 @@ Tienda de demostración para Perú desarrollada con Next.js App Router, TypeScri
 
 Puedes completar el recorrido sin crear una cuenta ni introducir una tarjeta.
 
+## Idiomas y tema
+
+Elige ES o EN junto al buscador. El tema sigue al sistema hasta que eliges el sol o la luna. Las preferencias se guardan en el navegador. Prueba buscar `iPhone salvia` o `iPhone sage` en cualquiera de los idiomas. Los importes siguen en soles.
+
+![Volta en inglés con tema oscuro](docs/dark-en.jpg)
+
 ## Desarrollo local
 
 Con Node 24, ejecuta `npm ci` y `npm run dev`. Para verificar producción usa `npm run build` y `npm start`.

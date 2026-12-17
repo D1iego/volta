@@ -31,11 +31,12 @@ test("Validates quantities, pickup and product ids", () => {
   assert.equal(parseOrder({ ...order, pickup: "unknown" }), null);
 });
 test("Creates test checkout in PEN at catalog price and uses idempotency", async () => {
-  const response = await handle({ ...order, amount: 1 }, origin, {
+  const response = await handle({ ...order, amount: 1, locale: "en" }, origin, {
     create: async (params, options) => {
       assert.equal(params.line_items[0].price_data.unit_amount, 219900);
       assert.equal(params.line_items[0].price_data.currency, "pen");
       assert.equal(params.line_items[0].quantity, 2);
+      assert.equal(params.locale, "en");
       assert.deepEqual(params.allowed_payment_method_types, ["card"]);
       assert.equal(options.idempotencyKey, "volta-" + order.id);
       assert.equal(
