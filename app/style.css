@@ -928,3 +928,189 @@ form [role="status"] {
   padding: 12px;
   font-weight: 700;
 }
+
+/* Preferences share the search row on small screens. */
+.preferences {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.bar .search {
+  min-width: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.full:focus-visible {
+  outline-offset: -4px;
+  border-radius: 20px;
+}
+@media (min-width: 761px) {
+  .bar {
+    gap: clamp(10px, 1.4vw, 22px);
+  }
+  .bar nav {
+    margin-left: 1%;
+    gap: clamp(14px, 2vw, 30px);
+  }
+}
+@media (min-width: 761px) and (max-width: 940px) {
+  .bar,
+  .bar:has(.account) {
+    gap: 7px;
+  }
+  .bar nav,
+  .bar:has(.account) nav {
+    margin: 0;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .bar .brand {
+    font-size: 25px;
+  }
+  .bar .search {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .bar .action svg {
+    width: 20px;
+  }
+}
+@media (max-width: 760px) {
+  .bar .search,
+  .bar:has(.account) .search {
+    flex: 1 1 48%;
+    width: auto;
+  }
+  .bar nav {
+    order: 5;
+    width: 100%;
+    justify-content: space-around;
+  }
+  .preferences {
+    order: 4;
+  }
+  .bar .brand {
+    flex: 1 1 calc(100% - 195px);
+  }
+  .bar .search input {
+    font-size: 16px;
+  }
+  .filters {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --blue: #91b5ff;
+  --line: #34425b;
+  color: #f3f6ff;
+  background: #0c1220;
+  header {
+    border-color: var(--line);
+  }
+  .search,
+  dialog,
+  select option,
+  .add,
+  .like,
+  .qty button {
+    background: #1a2437;
+    color: #eff4ff;
+  }
+  .search input {
+    color: inherit;
+  }
+  input::placeholder,
+  .info p,
+  .item p,
+  del,
+  footer,
+  .summary p,
+  .pickup,
+  .crumb,
+  .hero p {
+    color: #bac8e1;
+  }
+  .primary,
+  .action b {
+    background: #285ee3;
+    color: white;
+  }
+  .primary:hover {
+    background: #164acf;
+  }
+  .hero {
+    background:
+      radial-gradient(ellipse 46% 93% at 73% 47%, #547ab6, transparent),
+      linear-gradient(110deg, #112142, #1e3861);
+  }
+  .slide1 {
+    background: linear-gradient(111deg, #102d36, #34605f);
+  }
+  .slide2 {
+    background: linear-gradient(111deg, #272143, #514586);
+  }
+  .waves {
+    opacity: 0.46;
+  }
+  small {
+    color: #b4ceff;
+  }
+  .dots button:before {
+    background: #7387ab;
+  }
+  .dots [aria-pressed="true"]:before {
+    background: #d3e4ff;
+  }
+  .arrows button {
+    background: #0d182ebd;
+    color: white;
+  }
+  .filters [aria-pressed="true"],
+  .arrows button:hover,
+  .add:hover {
+    background: #d6e4ff;
+    color: #11213f;
+    border-color: transparent;
+  }
+  .photo {
+    background: radial-gradient(ellipse at center, #425471, #243148 73%);
+  }
+  .photo img,
+  .item img {
+    mix-blend-mode: normal;
+  }
+  .photo .watch,
+  .item .watch {
+    border-radius: 28%;
+  }
+  .like:hover,
+  .add:hover {
+    color: var(--blue);
+  }
+  .discount,
+  .price b,
+  .variants [aria-current],
+  form [role="status"],
+  .test-note {
+    color: #c9ddff;
+    background: #1e3965;
+  }
+  .stripe-info {
+    background: #312956;
+    color: #e2dcff;
+  }
+  .primary.stripe {
+    background: #5843dd;
+  }
+  [role="alert"] {
+    color: #ffacb4;
+  }
+  .item .like {
+    background: #26324a;
+  }
+}

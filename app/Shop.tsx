@@ -1,4 +1,5 @@
 "use client";
+import { Preferences } from "./Preferences";
 import { useEffect, useState, useRef } from "react";
 import {
   Heart,
@@ -254,6 +255,7 @@ export default function Shop({
               }}
             />
           </label>
+          <Preferences />
           {cloud && (
             <button
               className="action account"
