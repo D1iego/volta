@@ -24,6 +24,7 @@ type RequestData = {
   pickup: string;
   items: Record<string, number>;
   session?: string;
+  locale?: "es" | "en";
 };
 
 export function parseOrder(body: RequestData) {
@@ -107,7 +108,7 @@ export async function handle(
     {
       mode: "payment",
       allowed_payment_method_types: ["card"],
-      locale: "es",
+      locale: body.locale === "en" ? "en" : "es",
       line_items,
       metadata,
       client_reference_id: id,

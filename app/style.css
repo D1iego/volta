@@ -1114,3 +1114,29 @@ html[data-theme="dark"] {
     background: #26324a;
   }
 }
+.languages {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 12px;
+  padding: 3px;
+  border: 1px solid var(--line);
+}
+.languages button {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-size: 12px;
+  min-width: 32px;
+  min-height: 30px;
+  border-radius: 8px;
+}
+.languages button[aria-pressed="true"] {
+  background: #2256de;
+  color: white;
+}
+.languages button[aria-pressed="false"]:hover {
+  background: #859af230;
+}
+html[data-theme="dark"] .add:hover {
+  color: #11213f;
+}

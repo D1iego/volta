@@ -1,3 +1,5 @@
+"use client";
+import { useLanguage } from "./language";
 import { useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { cloud } from "./cloud";
@@ -8,6 +10,7 @@ export default function Account({
   user: User | null;
   history: () => void;
 }) {
+  const { t } = useLanguage();
   const [signup, register] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, tell] = useState("");
@@ -93,13 +96,17 @@ export default function Account({
       ) : (
         <p>
           {signup
-            ? "Crea tu cuenta para consultar tus pedidos desde cualquier dispositivo."
-            : "Inicia sesión para guardar tus compras de prueba en tu cuenta."}
+            ? t(
+                "Crea tu cuenta para consultar tus pedidos desde cualquier dispositivo.",
+              )
+            : t(
+                "Inicia sesión para guardar tus compras de prueba en tu cuenta.",
+              )}
         </p>
       )}
       {(user || signup) && (
         <label>
-          Nombre
+          {t("Nombre")}
           <input
             required
             name="name"
@@ -113,7 +120,7 @@ export default function Account({
       {!user && (
         <>
           <label>
-            Correo electrónico
+            {t("Correo electrónico")}
             <input
               required
               type="email"
@@ -126,36 +133,36 @@ export default function Account({
             />
           </label>
           <label>
-            Contraseña
+            {t("Contraseña")}
             <input
               key={String(signup)}
               name="password"
               type="password"
               autoComplete={signup ? "new-password" : "current-password"}
-              placeholder={signup ? "Mínimo 8 caracteres" : ""}
+              placeholder={signup ? t("Mínimo 8 caracteres") : ""}
               required
               minLength={signup ? 8 : 1}
             />
           </label>
         </>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && <p role="status">{t(message)}</p>}
       <button disabled={busy} className="primary">
         {busy
-          ? "Un momento…"
+          ? t("Un momento…")
           : user
-            ? "Guardar perfil"
+            ? t("Guardar perfil")
             : signup
-              ? "Crear cuenta"
-              : "Iniciar sesión"}
+              ? t("Crear cuenta")
+              : t("Iniciar sesión")}
       </button>
       {user ? (
         <>
           <button type="button" onClick={history}>
-            Mis pedidos
+            {t("Mis pedidos")}
           </button>
           <button disabled={busy} type="button" onClick={() => submit("exit")}>
-            Cerrar sesión
+            {t("Cerrar sesión")}
           </button>
         </>
       ) : (
@@ -166,7 +173,7 @@ export default function Account({
               disabled={busy}
               onClick={() => submit("resend")}
             >
-              Reenviar confirmación
+              {t("Reenviar confirmación")}
             </button>
           )}
           <button
@@ -178,7 +185,7 @@ export default function Account({
               enable(false);
             }}
           >
-            {signup ? "Volver al inicio de sesión" : "Crear cuenta"}
+            {signup ? t("Volver al inicio de sesión") : t("Crear cuenta")}
           </button>
         </>
       )}

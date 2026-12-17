@@ -1,8 +1,13 @@
 "use client";
+import { useLanguage } from "./language";
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export function Preferences() {
+  const { t, lang, setLanguage } = useLanguage();
+  useEffect(() => {
+    document.documentElement.lang = lang === "es" ? "es-PE" : "en";
+  }, [lang]);
   const [dark, setDark] = useState(false);
   useEffect(() => {
     const media = matchMedia("(prefers-color-scheme: dark)");
@@ -20,9 +25,23 @@ export function Preferences() {
       window.removeEventListener("storage", sync);
     };
   }, []);
-  const label = dark ? "Usar modo claro" : "Usar modo oscuro";
+  const label = dark ? t("Usar modo claro") : t("Usar modo oscuro");
   return (
     <div className="preferences">
+      <div className="languages" role="group" aria-label={t("Idioma")}>
+        {(["es", "en"] as const).map((code) => (
+          <button
+            type="button"
+            key={code}
+            lang={code}
+            title={code === "es" ? "Español" : "English"}
+            aria-pressed={lang === code}
+            onClick={() => setLanguage(code)}
+          >
+            {code.toUpperCase()}
+          </button>
+        ))}
+      </div>
       <button
         className="action theme"
         title={label}

@@ -1,9 +1,14 @@
+"use client";
+import { useLanguage } from "./language";
+import { Preferences } from "./Preferences";
 export default function NotFound() {
+  const { t } = useLanguage();
   return (
     <main className="wrap empty">
-      <h2>Producto o página no disponible</h2>
+      <Preferences />
+      <h2>{t("Producto o página no disponible")}</h2>
       <a className="primary" href="/">
-        Volver a Volta
+        {t("Volver a Volta")}
       </a>
     </main>
   );
